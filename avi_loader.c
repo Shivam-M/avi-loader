@@ -29,9 +29,8 @@ void avi_create(struct avi_writer* avi, const char* file_path, uint32_t width, u
 	fwrite("LIST", 1, 4, avi->file);
 	write_u32_le(avi->file, 192); // chunk size
 	fwrite("hdrl", 1, 4, avi->file);
-	fwrite("avih", 1, 4, avi->file);
-	write_u32_le(avi->file, 56);
 
+	fwrite("avih", 1, 4, avi->file);
 	uint32_t frame_size = width * height * 3;
 	struct avih avi_header = { 0 };
 	avi_header.microseconds_per_frame = 1000000 / frame_rate;
@@ -42,9 +41,9 @@ void avi_create(struct avi_writer* avi, const char* file_path, uint32_t width, u
 	avi_header.width = width;
 	avi_header.height = height;
 
-	avi->position_total_frames = ftell(avi->file) + 16;
-
-	fwrite(&avi_header, 1, 56, avi->file);
+	write_u32_le(avi->file, sizeof(avi_header));
+	avi->position_total_frames = ftell(avi->file) + offsetof(struct avih, total_frames);
+	fwrite(&avi_header, 1, sizeof(avi_header), avi->file);
 
 	fwrite("LIST", 1, 4, avi->file);
 	write_u32_le(avi->file, 116);
@@ -58,11 +57,10 @@ void avi_create(struct avi_writer* avi, const char* file_path, uint32_t width, u
 	str_header.rate = frame_rate;
 	str_header.length = 0;
 	str_header.suggested_buffer_size = width * height * 3;
-	write_u32_le(avi->file, 56);
 
-	avi->position_stream_length = ftell(avi->file) + 32;
-
-	fwrite(&str_header, 1, 56, avi->file);
+	write_u32_le(avi->file, sizeof(str_header));
+	avi->position_stream_length = ftell(avi->file) + offsetof(struct strh, length);
+	fwrite(&str_header, 1, sizeof(str_header), avi->file);
 
 	fwrite("strf", 1, 4, avi->file);
 	struct strf str_format = { 0 };
@@ -72,8 +70,8 @@ void avi_create(struct avi_writer* avi, const char* file_path, uint32_t width, u
 	str_format.planes = 1;
 	str_format.bit_count = 24; // BGR
 	str_format.image_size = width * height * 3;
-	write_u32_le(avi->file, 40);
-	fwrite(&str_format, 1, 40, avi->file);
+	write_u32_le(avi->file, sizeof(str_format));
+	fwrite(&str_format, 1, sizeof(str_format), avi->file);
 
 	fwrite("LIST", 1, 4, avi->file);
 	avi->position_movi_size = ftell(avi->file);
